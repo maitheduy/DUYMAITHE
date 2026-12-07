@@ -17,7 +17,7 @@
 #neighbors button span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .summary-splitter{display:grid;place-items:center;height:24px;cursor:row-resize;touch-action:none}
 .summary-splitter::before{content:"";width:44px;height:4px;border-radius:8px;background:var(--muted)}
-.summary-splitter:hover::before,.summary-splitter:focus-visible::before{background:var(--mint)}#papers button,#neighbors button{text-align:left;font-size:13px}button[aria-pressed="true"]{border-color:var(--mint)}#message:empty{display:none}#count{color:var(--text)}details{margin-top:10px;color:var(--muted)}summary{cursor:pointer}#splitter{display:grid;place-items:center;cursor:col-resize;touch-action:none;min-height:44px}
+.summary-splitter:hover::before,.summary-splitter:focus-visible::before{background:var(--mint)}#papers button,#neighbors button{text-align:left;font-size:13px}button[aria-pressed="true"]{border-color:var(--mint)}#papers button[aria-pressed="true"]{background:#a6192e;border-color:#ffb4bb;color:#fff}#message:empty{display:none}#count{color:var(--text)}details{margin-top:10px;color:var(--muted)}summary{cursor:pointer}#splitter{display:grid;place-items:center;cursor:col-resize;touch-action:none;min-height:44px}
 #splitter::before{content:"";width:4px;height:44px;border-radius:8px;background:var(--muted);opacity:.65}
 #splitter:hover::before,#splitter:focus-visible::before{background:var(--mint);opacity:1}
 @media(max-width:760px){
@@ -406,8 +406,8 @@ function drawLabels(lookup,width,height){
     if(!lines.length)continue;
     const w=Math.ceil(Math.max(...lines.map(line=>ctx.measureText(line).width)))+10;
     const h=lines.length*16+6;
-    const {x,y,r}=point;
-    const gap=r+5;
+    const {x,y}=point;
+    const gap=drawnNodeRadius(point)+5;
     const candidates=[
       [x+gap,y-h/2],[x-gap-w,y-h/2],[x-w/2,y+gap],[x-w/2,y-gap-h]
     ].map(([left,top])=>({
@@ -425,6 +425,14 @@ function drawLabels(lookup,width,height){
     lines.forEach((line,i)=>ctx.fillText(line,position.x+5,position.y+3+i*16));
   }
   ctx.restore();
+}
+function highlightedNode(paper){
+  return paper===chosen||(!chosen&&sampledLabels.has(paper));
+}
+function drawnNodeRadius(point){
+  if(point.p===chosen)return Math.max(10,point.r*1.65);
+  if(highlightedNode(point.p))return Math.max(7,point.r*1.2);
+  return point.r;
 }
 function draw() {
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=devicePixelRatio||1;
@@ -462,14 +470,18 @@ function draw() {
     }
   }
   ctx.setLineDash([]);ctx.lineWidth=1.5;
+  const regularPoints=points.filter(point=>!highlightedNode(point.p));
+  const markedPoints=points.filter(point=>highlightedNode(point.p));
+  points=[...regularPoints,...markedPoints];
   for(const p of points){
     const active=p.p===chosen;
-    const marked=active||(!chosen&&sampledLabels.has(p.p));
+    const marked=highlightedNode(p.p);
     ctx.globalAlpha=!chosen||highlighted.has(p.p)?1:.22;
     ctx.fillStyle=marked?"#a6192e":(topicColors.get(p.p.topics[0])??"#f0bc73");
-    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.arc(p.x,p.y,drawnNodeRadius(p),0,Math.PI*2);ctx.fill();
     if(marked){
       ctx.strokeStyle=active?"#fff":"#ff8293";
+      ctx.lineWidth=active?2.5:1.5;
       ctx.stroke();
     }
   }
@@ -720,7 +732,7 @@ canvas.onpointerup=e=>{
   if(drag?.id!==e.pointerId)return;
   if(!drag.moved){
     const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
-    selectPaper(points.findLast(p=>Math.hypot(p.x-x,p.y-y)<p.r+4)?.p??null);
+    selectPaper(points.findLast(p=>Math.hypot(p.x-x,p.y-y)<drawnNodeRadius(p)+4)?.p??null);
   }
   drag=null;
 };
