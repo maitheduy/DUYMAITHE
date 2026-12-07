@@ -53,7 +53,7 @@
 <select id="mode" aria-label="Loại liên kết"><option value="both">Mọi liên kết</option><option value="official">Chỉ quan hệ khai báo</option><option value="similar">Chỉ gần chủ đề</option></select>
 <button id="edit-links" class="primary">Thay đổi và cập nhật liên kết</button>
 <button id="pan" type="button" aria-pressed="false">Di chuyển bản đồ</button>
-<button id="reset">Đặt lại góc nhìn</button><button id="export">Xuất CSV</button>
+<button id="reset">Đặt lại góc nhìn</button><button id="shuffle-labels" type="button" aria-label="Đổi công trình hiển thị" title="Đổi 3 công trình hiển thị">↻</button><button id="export">Xuất CSV</button>
 </div>
 <p id="count" role="status"></p>
 <div class="layout">
@@ -147,6 +147,7 @@ let records = [], shown = [], edges = [], network = [], points = [], chosen = nu
 let yaw=.28, pitch=.16, zoom=1, panX=0, panY=0, extent=1, drag;
 let panMode=false;
 let sampledLabels=new Set();
+const labelHistoryKey="duymt-map-label-sample";
 function fold(s) { return String(s ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu,"").replaceAll("đ","d"); }
 const linkStorageKey="duymt-map-links-v1";
 const savedLinks=loadLinks();
@@ -305,7 +306,8 @@ function filter() {
     const corpus=fold([p.title,p.doi,p.id,...p.authors,...p.topics,...p.tags,...sourcesFor(p).flatMap(source=>[source.name,sourceGroup(source)])].join(" "));
     return words.every(word=>corpus.includes(word));
   });
-  sampledLabels=sampleLabelPapers(shown);
+  updateLabelSample();
+  $("shuffle-labels").disabled=!shown.length;
   const visible=new Set(shown);
   edges=network.filter(e=>visible.has(e.a)&&visible.has(e.b)&&(mode==="both"||e.kind===mode));
   if(!visible.has(chosen)) chosen=null;
@@ -348,14 +350,32 @@ function highlightedPapers(relatedEdges){
 function selectedEdges(){
   return chosen ? edges.filter(e=>e.a===chosen||e.b===chosen) : [];
 }
-function sampleLabelPapers(papers){
-  const available=[...papers];
+function sampleLabelPapers(papers,previous){
+  const fresh=papers.filter(p=>!previous.has(p.concept));
+  const seen=papers.filter(p=>previous.has(p.concept));
   const selected=new Set();
-  while(available.length&&selected.size<3){
-    const index=Math.floor(Math.random()*available.length);
-    selected.add(available.splice(index,1)[0]);
+  for(const pool of [fresh,seen]){
+    while(pool.length&&selected.size<3){
+      const index=Math.floor(Math.random()*pool.length);
+      selected.add(pool.splice(index,1)[0]);
+    }
   }
   return selected;
+}
+function updateLabelSample(){
+  const previous=new Set([...sampledLabels].map(p=>p.concept));
+  if(!previous.size){
+    try{
+      const saved=JSON.parse(localStorage.getItem(labelHistoryKey));
+      if(Array.isArray(saved))for(const concept of saved)previous.add(concept);
+    }catch{}
+  }
+  sampledLabels=sampleLabelPapers(shown,previous);
+  if(sampledLabels.size){
+    try{
+      localStorage.setItem(labelHistoryKey,JSON.stringify([...sampledLabels].map(p=>p.concept)));
+    }catch{}
+  }
 }
 function labelLines(title,maxWidth,maxLines){
   const lines=[];
@@ -709,6 +729,12 @@ $("pan").onclick=()=>{
   $("pan").setAttribute("aria-pressed",String(panMode));
 };
 $("reset").onclick=()=>{drag=null;yaw=.28;pitch=.16;zoom=1;panX=0;panY=0;draw()};
+$("shuffle-labels").onclick=()=>{
+  updateLabelSample();
+  chosen=null;
+  details();
+  $("reset").onclick();
+};
 
 const splitter=$("splitter"), paneLayout=splitter.parentElement;
 const stacked=matchMedia("(max-width:760px)");
