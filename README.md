@@ -31,3 +31,7 @@ Nhan đề luận án Greifswald được đối chiếu qua [trích dẫn học
 Phạm vi Zenodo gồm các bản ghi công khai gắn ORCID này trong trường tác giả. Công trình đăng thiếu ORCID có thể nằm ngoài kết quả.
 
 Khi chọn một nút, danh sách cuối trang hiện nút đang chọn và những nút sáng có liên kết trực tiếp. Kéo dải ngang trong khung chi tiết để chỉnh chiều cao phần tóm tắt và danh sách liên quan. Danh sách liên quan có vùng cuộn riêng, với tối đa bốn mục trong khung mặc định.
+
+## Bản ZIP
+
+Bản đóng gói từ GitHub Pages tại commit `0f166d5`, có nút đổi ba nhãn ngẫu nhiên và nút đang chọn màu đỏ đậm. Tệp `icon.webp` là ảnh đại diện vuông đi kèm và được dùng làm biểu tượng tab. Giải nén toàn bộ rồi mở `index.html`.
