@@ -146,6 +146,7 @@ const stop = new Set("của và là các một những cho trong trên với đ�
 let records = [], shown = [], edges = [], network = [], points = [], chosen = null, catalogueDate = "";
 let yaw=.28, pitch=.16, zoom=1, panX=0, panY=0, extent=1, drag;
 let panMode=false;
+let sampledLabels=new Set();
 function fold(s) { return String(s ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu,"").replaceAll("đ","d"); }
 const linkStorageKey="duymt-map-links-v1";
 const savedLinks=loadLinks();
@@ -304,6 +305,7 @@ function filter() {
     const corpus=fold([p.title,p.doi,p.id,...p.authors,...p.topics,...p.tags,...sourcesFor(p).flatMap(source=>[source.name,sourceGroup(source)])].join(" "));
     return words.every(word=>corpus.includes(word));
   });
+  sampledLabels=sampleLabelPapers(shown);
   const visible=new Set(shown);
   edges=network.filter(e=>visible.has(e.a)&&visible.has(e.b)&&(mode==="both"||e.kind===mode));
   if(!visible.has(chosen)) chosen=null;
@@ -345,6 +347,64 @@ function highlightedPapers(relatedEdges){
 }
 function selectedEdges(){
   return chosen ? edges.filter(e=>e.a===chosen||e.b===chosen) : [];
+}
+function sampleLabelPapers(papers){
+  const available=[...papers];
+  const selected=new Set();
+  while(available.length&&selected.size<3){
+    const index=Math.floor(Math.random()*available.length);
+    selected.add(available.splice(index,1)[0]);
+  }
+  return selected;
+}
+function labelLines(title,maxWidth,maxLines){
+  const lines=[];
+  let remaining=title.trim();
+  while(remaining&&lines.length<maxLines){
+    let end=remaining.length;
+    const lastLine=lines.length===maxLines-1;
+    while(end>1&&ctx.measureText(remaining.slice(0,end)+(lastLine&&end<remaining.length?"…":"")).width>maxWidth)end--;
+    if(end<remaining.length&&!lastLine){
+      const space=remaining.lastIndexOf(" ",end);
+      if(space>0)end=space;
+    }
+    lines.push(remaining.slice(0,end).trimEnd()+(lastLine&&end<remaining.length?"…":""));
+    remaining=remaining.slice(end).trimStart();
+  }
+  return lines;
+}
+function drawLabels(lookup,width,height){
+  const selected=chosen?[chosen]:sampledLabels;
+  const placed=[];
+  ctx.save();
+  ctx.font="12px system-ui, sans-serif";
+  ctx.textBaseline="top";
+  for(const paper of selected){
+    const point=lookup.get(paper);
+    if(!point||point.x<0||point.x>width||point.y<0||point.y>height)continue;
+    const lines=labelLines(paper.title,Math.min(chosen?360:205,Math.max(24,width-20)),chosen?6:2);
+    if(!lines.length)continue;
+    const w=Math.ceil(Math.max(...lines.map(line=>ctx.measureText(line).width)))+10;
+    const h=lines.length*16+6;
+    const {x,y,r}=point;
+    const gap=r+5;
+    const candidates=[
+      [x+gap,y-h/2],[x-gap-w,y-h/2],[x-w/2,y+gap],[x-w/2,y-gap-h]
+    ].map(([left,top])=>({
+      x:Math.max(2,Math.min(width-w-2,left)),
+      y:Math.max(2,Math.min(height-h-2,top))
+    }));
+    const position=candidates.find(box=>placed.every(other=>
+      box.x+w+3<other.x||other.x+other.w+3<box.x||
+      box.y+h+3<other.y||other.y+other.h+3<box.y
+    ))??candidates[0];
+    placed.push({...position,w,h});
+    ctx.fillStyle=chosen?"#163b40":"#091521ed";
+    ctx.fillRect(position.x,position.y,w,h);
+    ctx.fillStyle="#f2f7fb";
+    lines.forEach((line,i)=>ctx.fillText(line,position.x+5,position.y+3+i*16));
+  }
+  ctx.restore();
 }
 function draw() {
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=devicePixelRatio||1;
@@ -389,6 +449,7 @@ function draw() {
     if(p.p===chosen){ctx.strokeStyle="#fff";ctx.stroke()}
   }
   ctx.globalAlpha=1;
+  drawLabels(lookup,w,h);
 }
 function kind(p){return typeLabels[p.type]??p.type}
 function button(text,p){
