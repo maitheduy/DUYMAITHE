@@ -463,10 +463,15 @@ function draw() {
   }
   ctx.setLineDash([]);ctx.lineWidth=1.5;
   for(const p of points){
+    const active=p.p===chosen;
+    const marked=active||(!chosen&&sampledLabels.has(p.p));
     ctx.globalAlpha=!chosen||highlighted.has(p.p)?1:.22;
-    ctx.fillStyle=topicColors.get(p.p.topics[0])??"#f0bc73";
+    ctx.fillStyle=marked?"#a6192e":(topicColors.get(p.p.topics[0])??"#f0bc73");
     ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();
-    if(p.p===chosen){ctx.strokeStyle="#fff";ctx.stroke()}
+    if(marked){
+      ctx.strokeStyle=active?"#fff":"#ff8293";
+      ctx.stroke();
+    }
   }
   ctx.globalAlpha=1;
   drawLabels(lookup,w,h);
